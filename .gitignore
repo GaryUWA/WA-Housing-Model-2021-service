@@ -1,0 +1,15 @@
+# Python & Environment
+.venv/
+__pycache__/
+*.py[cod]
+
+# Model Binaries
+models/*.joblib
+# Allow specific production models for the service
+!models/housing_stress_model.joblib
+!models/scaler.joblib
+
+# OS-specific files
+.DS_Store
+Thumbs.db
+desktop.ini
