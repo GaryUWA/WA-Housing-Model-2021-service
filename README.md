@@ -67,7 +67,13 @@ Ensure you have [Docker Desktop](https://www.docker.com/products/docker-desktop/
     pip install -r requirements.txt
     ```
 
-2.  **Run the app:**
+2.  **Configure Environment Variables:**
+    ```bash
+    cp .env.example .env
+    # Edit .env if you need to change the default PORT or MODEL_PATH
+    ```
+
+3.  **Run the app:**
     ```bash
     python src/app.py
     ```
