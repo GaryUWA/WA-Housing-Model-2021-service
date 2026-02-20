@@ -79,7 +79,7 @@ Ensure you have [Docker Desktop](https://www.docker.com/products/docker-desktop/
     ```
 
 ## Disclaimer
-This project is for **educational and portfolio purposes only**. The API serves independent calculations based on 2021 ABS Census data and should not be used for financial planning, real-estate investment, or policy decisions.
+This project is for **educational and portfolio purposes only**. The API serves independent calculations based on 2021 ABS Census data and should not be used for financial planning, real-estate investment, or policy decisions. Development was AI-assisted by Gemini for framework scaffolding, rapid development, and debugging; no sensitive information from the ABS datasets were shared with the AI during this process.
 
 ## Attribute & License
 This project is under the [MIT License](./LICENSE)
