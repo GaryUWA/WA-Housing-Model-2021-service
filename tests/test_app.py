@@ -64,3 +64,4 @@ def test_predict_not_json(client):
     """A body that isn't JSON returns a 400."""
     response = client.post("/predict", data="not json")
     assert response.status_code == 400
+    
