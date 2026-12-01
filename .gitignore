@@ -2,12 +2,10 @@
 .venv/
 __pycache__/
 *.py[cod]
+.pytest_cache/
 
-# Model Binaries
-models/*.joblib
-# Allow specific production models for the service
-!models/housing_stress_model.joblib
-!models/scaler.joblib
+# Model files (downloaded from the analysis repo's Release)
+models/
 
 # OS-specific files
 .DS_Store

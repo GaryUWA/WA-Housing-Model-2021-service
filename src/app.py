@@ -1,59 +1,67 @@
-import os
+import json
+from pathlib import Path
+
 import joblib
 import pandas as pd
-from flask import Flask, request, jsonify
+from flask import Flask, jsonify, request
+
+# Model files downloaded by src/download_model.py
+MODELS_DIR = Path(__file__).resolve().parent.parent / "models"
+
+# Load the model and its feature info at startup; the app won't start if either is missing
+model = joblib.load(MODELS_DIR / "rent_model.joblib")
+with open(MODELS_DIR / "model_info.json", encoding="utf-8") as f:
+    model_info = json.load(f)
+FEATURES = model_info["features"]
+RANGES = model_info["feature_ranges"]
 
 app = Flask(__name__)
 
-# Define paths to model artifacts
-MODEL_PATH = os.path.join('models', 'housing_stress_model.joblib')
-SCALER_PATH = os.path.join('models', 'scaler.joblib')
 
-# Load model and scaler on startup
-try:
-    model = joblib.load(MODEL_PATH)
-    scaler = joblib.load(SCALER_PATH)
-    print("Model and Scaler loaded successfully.")
-except Exception as e:
-    print(f"Error loading model artifacts: {e}")
+def validate_input(data):
+    """Return an error message if the input is invalid, otherwise None."""
+    if not isinstance(data, dict):
+        return "Request body must be a JSON object."
 
-@app.route('/health', methods=['GET'])
-def health_check():
-    """Verify service status"""
-    return jsonify({"status": "healthy", "model_loaded": model is not None}), 200
+    missing = [name for name in FEATURES if name not in data]
+    if missing:
+        return f"Missing features: {', '.join(missing)}."
 
-@app.route('/predict', methods=['POST'])
+    unknown = [name for name in data if name not in FEATURES]
+    if unknown:
+        return f"Unknown features: {', '.join(unknown)}."
+
+    for name in FEATURES:
+        value = data[name]
+
+        # Reject booleans, which Python treats as integers
+        if isinstance(value, bool) or not isinstance(value, (int, float)):
+            return f"{name} must be a number."
+
+        # Keep inputs within the range the model was trained on
+        low, high = RANGES[name]["min"], RANGES[name]["max"]
+        if not low <= value <= high:
+            return f"{name} must be between {low} and {high}."
+
+    return None
+
+
+@app.route("/health", methods=["GET"])
+def health():
+    """Confirm the service is running."""
+    return jsonify({"status": "ok"}), 200
+
+
+@app.route("/predict", methods=["POST"])
 def predict():
-    """Process features and return housing stress prediction"""
-    try:
-        # Extract json payload
-        data = request.get_json()
-        if not data:
-            return jsonify({"error": "No input data provided"}), 400
+    """Return predicted median weekly rent for one suburb profile."""
+    data = request.get_json(silent=True)
+    error = validate_input(data)
+    if error:
+        return jsonify({"error": error}), 400
 
-        # Convert to dataframe
-        input_df = pd.DataFrame([data])
-        
-        # Reorder columns to match training order from scaler
-        input_df = input_df[scaler.feature_names_in_]
+    # Put the features in the order the model was trained on
+    input_df = pd.DataFrame([data])[FEATURES]
 
-        # Standardise features using loaded scaler
-        scaled_data = scaler.transform(input_df)
-
-        # Generate index prediction
-        prediction = model.predict(scaled_data)
-
-        # Return formatted result
-        return jsonify({
-            "predicted_housing_stress_index": round(float(prediction[0]), 2),
-            "status": "success"
-        }), 200
-
-    except KeyError as e:
-        return jsonify({"error": f"Missing required feature: {str(e)}"}), 400
-    except Exception as e:
-        return jsonify({"error": str(e)}), 500
-
-if __name__ == '__main__':
-    # Initialise local development server
-    app.run(host='0.0.0.0', port=5000, debug=True)
+    prediction = model.predict(input_df)[0]
+    return jsonify({"predicted_rent": round(float(prediction))}), 200
