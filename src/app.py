@@ -13,8 +13,37 @@ model = joblib.load(MODELS_DIR / "rent_model.joblib")
 with open(MODELS_DIR / "model_info.json", encoding="utf-8") as f:
     model_info = json.load(f)
 FEATURES = model_info["features"]
+RANGES = model_info["feature_ranges"]
 
 app = Flask(__name__)
+
+
+def validate_input(data):
+    """Return an error message if the input is invalid, otherwise None."""
+    if not isinstance(data, dict):
+        return "Request body must be a JSON object."
+
+    missing = [name for name in FEATURES if name not in data]
+    if missing:
+        return f"Missing features: {', '.join(missing)}."
+
+    unknown = [name for name in data if name not in FEATURES]
+    if unknown:
+        return f"Unknown features: {', '.join(unknown)}."
+
+    for name in FEATURES:
+        value = data[name]
+
+        # Reject booleans, which Python treats as integers
+        if isinstance(value, bool) or not isinstance(value, (int, float)):
+            return f"{name} must be a number."
+
+        # Keep inputs within the range the model was trained on
+        low, high = RANGES[name]["min"], RANGES[name]["max"]
+        if not low <= value <= high:
+            return f"{name} must be between {low} and {high}."
+
+    return None
 
 
 @app.route("/health", methods=["GET"])
@@ -26,15 +55,13 @@ def health():
 @app.route("/predict", methods=["POST"])
 def predict():
     """Return predicted median weekly rent for one suburb profile."""
-    data = request.get_json()
-    if not data:
-        return jsonify({"error": "No input data provided."}), 400
+    data = request.get_json(silent=True)
+    error = validate_input(data)
+    if error:
+        return jsonify({"error": error}), 400
 
     # Put the features in the order the model was trained on
-    try:
-        input_df = pd.DataFrame([data])[FEATURES]
-    except KeyError as e:
-        return jsonify({"error": f"Missing feature: {e}"}), 400
+    input_df = pd.DataFrame([data])[FEATURES]
 
     prediction = model.predict(input_df)[0]
     return jsonify({"predicted_rent": round(float(prediction))}), 200
